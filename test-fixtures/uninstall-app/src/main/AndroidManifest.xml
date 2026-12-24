@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <application android:label="Uninstall fixture" android:icon="@android:drawable/ic_menu_info_details" android:allowBackup="false">
+    <receiver android:name=".OverlayReceiver" android:exported="true" />
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter><action android:name="org.adw.ActivityStarter.THEMES" /></intent-filter>
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+    <activity-alias android:name=".HomeAlias" android:targetActivity=".MainActivity" android:label="Fixture Home" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".FolderAlias" android:targetActivity=".MainActivity" android:label="Fixture Folder" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

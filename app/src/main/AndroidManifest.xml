@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <!-- Ordinary widget hosts use ACTION_APPWIDGET_BIND for explicit system authorization. -->
+  <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Optional notification island; Android authorization and a local toggle are required. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <!-- Deliberately no QUERY_ALL_PACKAGES, storage, contacts,
+       accessibility, or overlay permission. Notification access is separately authorized in Android Settings. -->
+  <queries>
+    <intent><action android:name="org.adw.ActivityStarter.THEMES" /></intent>
+    <intent><action android:name="com.novalauncher.THEME" /></intent>
+    <intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+  </queries>
+  <application
+      android:name=".VitreoApplication"
+      android:allowBackup="false"
+      android:label="${appLabel}"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:supportsRtl="true"
+      android:usesCleartextTraffic="false"
+      android:theme="@style/Theme.AxiomOS">
+    <service android:name=".data.VitreoNotificationListener"
+        android:label="@string/notification_access_label"
+        android:exported="false"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+    <activity android:name=".lock.LockScreenActivity"
+        android:exported="false" android:launchMode="singleTask"
+        android:taskAffinity="${applicationId}.lock" android:excludeFromRecents="true"
+        android:enableOnBackInvokedCallback="true" android:theme="@style/Theme.AxiomOS.Lock" />
+    <service android:name=".update.UpdateJobService" android:exported="true"
+        android:permission="android.permission.BIND_JOB_SERVICE" />
+    <service android:name=".keyboard.VitreoKeyboard"
+        android:label="@string/keyboard_name"
+        android:permission="android.permission.BIND_INPUT_METHOD"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.view.InputMethod" />
+      </intent-filter>
+      <meta-data android:name="android.view.im" android:resource="@xml/keyboard" />
+    </service>
+    <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />
+    <activity android:name=".update.UpdatesActivity" android:exported="false" />
+    <activity
+        android:name=".MainActivity"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:excludeFromRecents="true"
+        android:enableOnBackInvokedCallback="true"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.HOME" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

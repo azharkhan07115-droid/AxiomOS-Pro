@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner" android:targetPackage="dev.vitreo.launcher.debug" />
+  <instrumentation android:name="dev.vitreo.launcher.SelfUpdateProbe" android:targetPackage="dev.vitreo.launcher.debug" />
+  <application>
+    <receiver android:name="dev.vitreo.launcher.WidgetFixtureProvider" android:label="Vitreo Test Widget"
+        android:enabled="false" android:exported="true">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fixture" />
+    </receiver>
+    <!-- Instrumentation-only fixture: the same runtime alias pattern used by icon pickers. -->
+    <activity android:name="dev.vitreo.launcher.CatalogFixtureActivity" android:exported="true" />
+    <activity-alias android:name="dev.vitreo.launcher.CatalogDefaultIcon"
+        android:targetActivity="dev.vitreo.launcher.CatalogFixtureActivity"
+        android:label="Catalog fixture" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="dev.vitreo.launcher.CatalogAlternateIcon"
+        android:targetActivity="dev.vitreo.launcher.CatalogFixtureActivity"
+        android:label="Catalog alternate icon" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>
