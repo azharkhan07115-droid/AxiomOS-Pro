@@ -201,7 +201,7 @@ private fun LockScreenPreviewCard(a: Appearance, onClick: () -> Unit) {
         Crossfade(backdrop, Modifier.fillMaxSize(), tween(if (LocalGlass.current.appearance.reducedEffects) 0 else 180), label = "Lock wallpaper preview") { image ->
             image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
-        AxiomOSTheme(style = 2, preset = appearance.themePreset) {
+        VitreoTheme(style = 2, preset = appearance.themePreset) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
                 if (options.showDate) Text(java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.ENGLISH).format(java.util.Date()), color = Color(options.clockColor), fontSize = 14.sp)
                 LockClock(System.currentTimeMillis(), appearance.copy(lockScreen = options.copy(clockSize = minOf(82f, options.clockSize))), Modifier.fillMaxWidth())
