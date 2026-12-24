@@ -1,7 +1,7 @@
-package com.axiomos.launcher.update
+package dev.vitreo.launcher.update
 
-import com.axiomos.launcher.net.HttpsClient
-import com.axiomos.launcher.net.RateLimitedException
+import dev.vitreo.launcher.net.HttpsClient
+import dev.vitreo.launcher.net.RateLimitedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

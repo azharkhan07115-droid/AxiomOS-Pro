@@ -1,4 +1,4 @@
-package com.axiomos.launcher.update
+package dev.vitreo.launcher.update
 
 import android.annotation.SuppressLint
 import android.app.*
@@ -10,9 +10,9 @@ import android.net.ConnectivityManager
 import android.os.PowerManager
 import android.os.UserManager
 import androidx.core.content.edit
-import com.axiomos.launcher.BuildConfig
-import com.axiomos.launcher.R
-import com.axiomos.launcher.net.HttpsClient
+import dev.vitreo.launcher.BuildConfig
+import dev.vitreo.launcher.R
+import dev.vitreo.launcher.net.HttpsClient
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -153,7 +153,7 @@ object AppUpdates {
                 runCatching { installer.abandonSession(id) }; prefs.edit { remove("session") }
             }
             publish(when (e) {
-                is com.axiomos.launcher.net.RateLimitedException -> "GitHub is temporarily limiting update checks. Please try again later."
+                is dev.vitreo.launcher.net.RateLimitedException -> "GitHub is temporarily limiting update checks. Please try again later."
                 is java.io.IOException -> "Could not download or save the update. Check your connection and free space."
                 is IllegalArgumentException, is IllegalStateException -> "The update could not be verified. Try again later."
                 else -> "Android could not prepare this update. Check installation permissions and try again."
