@@ -3,10 +3,13 @@
   <!-- Ordinary widget hosts use ACTION_APPWIDGET_BIND for explicit system authorization. -->
   <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <!-- Read-only local radio transport indicator for Status Bar & Control Center Wi-Fi/Cellular icons.
+       NO INTERNET permission: this app cannot send or receive any network traffic. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Optional notification island; Android authorization and a local toggle are required. -->
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-  <!-- Personal 100% offline edition: NO INTERNET, NO ACCESS_NETWORK_STATE, NO self-update installer,
+  <!-- Personal offline edition: NO INTERNET, NO self-update installer,
        NO QUERY_ALL_PACKAGES, NO storage, contacts, or accessibility permissions. -->
   <queries>
     <intent><action android:name="org.adw.ActivityStarter.THEMES" /></intent>

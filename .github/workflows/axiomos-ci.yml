@@ -49,15 +49,15 @@ jobs:
             readelf -l "/tmp/check_${ABI}.so" | awk '/LOAD/{getline l; if (l !~ /0x4000/) exit 1}'
             rm -f "/tmp/check_${ABI}.so"
           done
-          echo "=== Verify 100% Offline Manifest (Zero Network / Update Permissions) ==="
+          echo "=== Verify Offline Manifest (Zero INTERNET / Self-Update Permissions) ==="
           AAPT2="/usr/local/lib/android/sdk/build-tools/35.0.0/aapt2"
           if [ ! -x "$AAPT2" ]; then AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | head -n 1); fi
           "$AAPT2" dump permissions "$APK" | tee /tmp/apk_perms.txt
-          if grep -E "INTERNET|ACCESS_NETWORK_STATE|REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION" /tmp/apk_perms.txt; then
-            echo "ERROR: Forbidden network/update permission detected in APK!"
+          if grep -E "INTERNET|REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION" /tmp/apk_perms.txt; then
+            echo "ERROR: Forbidden INTERNET/update permission detected in APK!"
             exit 1
           fi
-          echo "OFFLINE CHECK PASSED: zero network or self-update permissions."
+          echo "OFFLINE CHECK PASSED: zero INTERNET or self-update permissions."
           rm -f /tmp/apk_perms.txt
 
       - name: Upload AxiomOS Pro C++20 APK artifact

@@ -20,7 +20,7 @@ An ultra-smooth, **100% offline** Android home launcher engineered from MIT-lice
   - **Android 14–17 `onTrimMemory` Fix:** Responds to `TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND` (plus legacy API 31–33 constants).
   - **R8 Full Mode** enabled explicitly in `gradle.properties`.
 - **100% Offline Personal Edition:**
-  - Removed `INTERNET`, `ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES`, and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permissions.
+  - Removed `INTERNET`, `REQUEST_INSTALL_PACKAGES`, and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permissions (cannot open sockets or transmit any data). Keeps read-only `ACCESS_NETWORK_STATE` solely for the local Status Bar & Control Center Wi-Fi/Cellular icons.
   - Removed self-updater (`update/`), online RSS news feed (`news/`), HTTP client (`net/`), update UI, and news UI.
   - Verified automatically in GitHub Actions CI via `aapt2 dump permissions`.
 
