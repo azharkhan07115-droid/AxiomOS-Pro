@@ -6,9 +6,9 @@ import org.json.*
 class StableReleaseTest {
     private fun fixture(version: String = "0.8.1") = JSONObject().put("draft",false).put("prerelease",false)
         .put("tag_name","v$version").put("html_url","${StableRelease.REPO}/releases/tag/v$version")
-        .put("body","Changes").put("assets",JSONArray().put(JSONObject().put("name","vitreo-$version-release.apk")
+        .put("body","Changes").put("assets",JSONArray().put(JSONObject().put("name","axiomos-$version-release.apk")
             .put("state","uploaded").put("size",1234).put("digest","sha256:"+"a".repeat(64))
-            .put("browser_download_url","${StableRelease.REPO}/releases/download/v$version/vitreo-$version-release.apk")))
+            .put("browser_download_url","${StableRelease.REPO}/releases/download/v$version/axiomos-$version-release.apk")))
     private fun rejected(obj: JSONObject) { assertTrue(runCatching { StableRelease.parse(obj.toString()) }.isFailure) }
     @Test fun stableVersionMatchesThePublishedNamingAndVersionCode() {
         val r=StableRelease.parse(fixture("1.23.45").toString()); assertEquals(12345L,r.code); assertEquals("1.23.45",r.version)

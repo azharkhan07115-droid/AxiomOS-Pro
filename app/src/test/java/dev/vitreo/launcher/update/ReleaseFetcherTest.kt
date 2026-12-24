@@ -9,12 +9,12 @@ import org.junit.Test
 import java.security.MessageDigest
 
 class ReleaseFetcherTest {
-    private fun info(version: String = "0.9.0") = JSONObject().put("buildType","release").put("applicationId","dev.vitreo.launcher")
-        .put("versionName",version).put("versionCode",900).put("apk","vitreo-$version-release.apk")
+    private fun info(version: String = "0.9.0") = JSONObject().put("buildType","release").put("applicationId","com.axiomos.launcher")
+        .put("versionName",version).put("versionCode",900).put("apk","axiomos-$version-release.apk")
         .put("apkSize",1234).put("apkSha256","a".repeat(64)).put("signingCertificateSha256","b".repeat(64)).toString()
     private fun sums(raw: String): String {
         val hash=MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
-        return "$hash  build-info.json\n${"a".repeat(64)}  vitreo-0.9.0-release.apk\n${"b".repeat(64)}  signing-certificate.txt\n"
+        return "$hash  build-info.json\n${"a".repeat(64)}  axiomos-0.9.0-release.apk\n${"b".repeat(64)}  signing-certificate.txt\n"
     }
     @Test fun websiteMetadataRetainsTheSameStrictReleaseAndCacheContract() {
         val raw=info(); val r=ReleaseFetcher.parseWebsite(raw,sums(raw),1234)
@@ -38,7 +38,7 @@ class ReleaseFetcherTest {
         val raw=JSONObject(info()).apply {remove("apkSize")}.toString();val heads=mutableListOf<String>()
         val fetcher=ReleaseFetcher(text={ if(it.endsWith("build-info.json")) raw else sums(raw) },length={ heads+=it;1234 })
         assertEquals(1234L,fetcher.fetch(Long.MAX_VALUE).size)
-        assertEquals(listOf("${StableRelease.REPO}/releases/download/v0.9.0/vitreo-0.9.0-release.apk"),heads)
+        assertEquals(listOf("${StableRelease.REPO}/releases/download/v0.9.0/axiomos-0.9.0-release.apk"),heads)
     }
     @Test fun changedMetadataChecksumWrongIdentityVersionSizeAndUnsafeNamesAreRejected() {
         fun rejected(raw: String, sum: String=sums(raw), size: Long=1234) { assertTrue(runCatching { ReleaseFetcher.parseWebsite(raw,sum,size) }.isFailure) }
