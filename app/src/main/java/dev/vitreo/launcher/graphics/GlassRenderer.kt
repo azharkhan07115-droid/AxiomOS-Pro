@@ -28,7 +28,7 @@ data class Viewport(val width: Float = 1f, val height: Float = 1f, val screenX: 
  * WallpaperFrame + viewport size. Eliminates 40–80 duplicate native BitmapShaders
  * while remaining thread- and HWUI DisplayList-safe (never mutated after creation).
  */
-private class WallpaperShaderSet(
+internal class WallpaperShaderSet(
     val viewportWidth: Float,
     val viewportHeight: Float,
     val sharp: BitmapShader,
