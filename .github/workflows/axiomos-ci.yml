@@ -18,21 +18,21 @@ jobs:
 
     steps:
       - name: Checkout AxiomOS Pro
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK, NDK 28.2 & CMake 3.22.1
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358 cmake;3.22.1"
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run unit tests, Lint & build C++20 R8 Preview APK
         run: |
@@ -61,7 +61,7 @@ jobs:
           rm -f /tmp/apk_perms.txt
 
       - name: Upload AxiomOS Pro C++20 APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AxiomOS-Pro-CPP20-apk
           path: app/build/outputs/apk/preview/*.apk
