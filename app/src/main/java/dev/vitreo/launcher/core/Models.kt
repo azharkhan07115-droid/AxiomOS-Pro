@@ -102,11 +102,9 @@ data class Appearance(
     val todaySections: List<String> = DEFAULT_TODAY_SECTIONS,
     val hiddenTodaySections: Set<String> = emptySet(),
     val lockScreen: LockScreenSettings = LockScreenSettings(),
-    val news: NewsSettings = NewsSettings(),
 ) {
     fun sanitized() = copy(
         lockScreen = lockScreen.sanitized(),
-        news = news.sanitized(),
         iconSize = if (iconSize.isFinite()) iconSize.coerceIn(MIN_ICON_SIZE, MAX_ICON_SIZE) else 60f,
         libraryIconSize = if (libraryIconSize == 0f || !libraryIconSize.isFinite()) 0f else libraryIconSize.coerceIn(MIN_ICON_SIZE, MAX_ICON_SIZE),
         refraction = if (refraction.isFinite()) refraction.coerceIn(0f, 1f) else .65f,

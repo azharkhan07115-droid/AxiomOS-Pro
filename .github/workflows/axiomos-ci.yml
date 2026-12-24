@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-axiomos-pro:
-    name: C++20 RenderCore + Android Build
+    name: C++20 NEON RenderCore + Offline Verification + Android Build
     runs-on: ubuntu-24.04
     timeout-minutes: 35
 
@@ -41,10 +41,24 @@ jobs:
           APK=$(ls app/build/outputs/apk/preview/*.apk | head -n 1)
           echo "Built APK: $APK"
           ls -lh "$APK"
-          unzip -p "$APK" lib/arm64-v8a/libaxiom_render.so > /tmp/check_axiom_render.so
-          readelf -l /tmp/check_axiom_render.so | grep -A1 LOAD
-          readelf -l /tmp/check_axiom_render.so | awk '/LOAD/{getline l; if (l !~ /0x4000/) exit 1}'
-          rm -f /tmp/check_axiom_render.so
+          echo "=== Verify 16 KB ELF Alignment across ALL 3 ABIs ==="
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            unzip -p "$APK" "lib/${ABI}/libaxiom_render.so" > "/tmp/check_${ABI}.so"
+            echo "--- ${ABI} ($(stat -c%s /tmp/check_${ABI}.so) bytes) ---"
+            readelf -l "/tmp/check_${ABI}.so" | grep -A1 LOAD
+            readelf -l "/tmp/check_${ABI}.so" | awk '/LOAD/{getline l; if (l !~ /0x4000/) exit 1}'
+            rm -f "/tmp/check_${ABI}.so"
+          done
+          echo "=== Verify 100% Offline Manifest (Zero Network / Update Permissions) ==="
+          AAPT2="/usr/local/lib/android/sdk/build-tools/35.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | head -n 1); fi
+          "$AAPT2" dump permissions "$APK" | tee /tmp/apk_perms.txt
+          if grep -E "INTERNET|ACCESS_NETWORK_STATE|REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION" /tmp/apk_perms.txt; then
+            echo "ERROR: Forbidden network/update permission detected in APK!"
+            exit 1
+          fi
+          echo "OFFLINE CHECK PASSED: zero network or self-update permissions."
+          rm -f /tmp/apk_perms.txt
 
       - name: Upload AxiomOS Pro C++20 APK artifact
         uses: actions/upload-artifact@v4

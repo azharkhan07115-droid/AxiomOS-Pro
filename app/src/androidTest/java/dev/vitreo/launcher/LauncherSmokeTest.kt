@@ -1079,7 +1079,7 @@ class LauncherSmokeTest {
         val model = ViewModelProvider(compose.activity)[LauncherViewModel::class.java]
         val original = model.ui.value.layout
         try {
-            compose.runOnUiThread { model.appearance(original.appearance.copy(showWidgets = false, news = original.appearance.news.copy(enabled = false))) }
+            compose.runOnUiThread { model.appearance(original.appearance.copy(showWidgets = false)) }
             compose.waitForIdle()
             val id = original.home.filterIsInstance<dev.vitreo.launcher.core.HomeEntry.App>()[3].id
             val icon = compose.onNode(hasTestTag("icon_art:$id") and hasAnyAncestor(hasTestTag("home_entry:$id")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

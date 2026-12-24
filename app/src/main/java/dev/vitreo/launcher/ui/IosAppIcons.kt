@@ -79,11 +79,13 @@ fun IosAppIcon(kind: String, style: Int, tint: Color, modifier: Modifier = Modif
         "youtube_music" -> R.drawable.ios_youtube_music
         else -> return
     }
-    val monochrome = if (style < 2) null else ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-        .2126f * tint.red, .7152f * tint.red, .0722f * tint.red, 0f, 0f,
-        .2126f * tint.green, .7152f * tint.green, .0722f * tint.green, 0f, 0f,
-        .2126f * tint.blue, .7152f * tint.blue, .0722f * tint.blue, 0f, 0f,
-        0f, 0f, 0f, 1f, 0f)))
+    val monochrome = remember(style, tint) {
+        if (style < 2) null else ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+            .2126f * tint.red, .7152f * tint.red, .0722f * tint.red, 0f, 0f,
+            .2126f * tint.green, .7152f * tint.green, .0722f * tint.green, 0f, 0f,
+            .2126f * tint.blue, .7152f * tint.blue, .0722f * tint.blue, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f)))
+    }
     BoxWithConstraints(modifier) {
         val scale = maxWidth.value / 60f
         val textScale = scale / LocalDensity.current.fontScale
@@ -107,20 +109,24 @@ fun IosAppIcon(kind: String, style: Int, tint: Color, modifier: Modifier = Modif
             val seconds = !LocalGlass.current.appearance.reducedEffects
             val ink = if (style == 0) Color(0xff171719) else if (style == 2) tint else Color.White
             val face = if (style == 0) Color(0xfff5f5f7) else Color(0xff202226)
-            Canvas(Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2, size.height / 2); val r = size.minDimension * .435f
-                drawCircle(face, r, center)
-                val numbers = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = ink.toArgb(); textSize = size.minDimension * .112f
+            val numbersPaint = remember {
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     textAlign = android.graphics.Paint.Align.CENTER
                     typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                 }
+            }
+            val inkArgb = ink.toArgb()
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2, size.height / 2); val r = size.minDimension * .435f
+                drawCircle(face, r, center)
+                numbersPaint.color = inkArgb
+                numbersPaint.textSize = size.minDimension * .112f
                 drawIntoCanvas { canvas ->
                     for (hour in 1..12) {
                         val a = hour * PI / 6
                         val position = center + Offset((sin(a) * r * .82).toFloat(), (-cos(a) * r * .82).toFloat())
                         canvas.nativeCanvas.drawText(hour.toString(), position.x,
-                            position.y - (numbers.ascent() + numbers.descent()) / 2, numbers)
+                            position.y - (numbersPaint.ascent() + numbersPaint.descent()) / 2, numbersPaint)
                     }
                 }
                 fun hand(a: Double, length: Float, width: Float, color: Color, tail: Float = 0f) {

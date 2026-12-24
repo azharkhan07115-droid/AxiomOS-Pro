@@ -120,7 +120,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        dev.vitreo.launcher.update.AppUpdates.onForeground()
         dev.vitreo.launcher.island.NotificationIsland.refresh()
         if (leftForApp) { leftForApp = false; appReturnSerial++ }
         defaultHome = isDefaultHome()

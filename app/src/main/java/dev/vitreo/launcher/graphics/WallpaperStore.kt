@@ -140,8 +140,8 @@ class WallpaperStore(private val context: Context) {
     }
 
     fun frame(original: Bitmap): WallpaperFrame {
-        // Zero-allocation C++20 native blur + anti-banding micro-dither + Rec.709 luminance!
-        val targetW = if (DevicePerformanceTier.isLowRam) min(144, original.width) else min(180, original.width)
+        // Zero-compression 180 px frosted frame across ALL devices (2 GB to 16 GB RAM).
+        val targetW = min(180, original.width)
         val targetH = max(1, (original.height * targetW.toFloat() / original.width).roundToInt())
         val scaled = Bitmap.createScaledBitmap(original, targetW, targetH, true)
         val src = if (scaled.config == Bitmap.Config.ARGB_8888) scaled else scaled.copy(Bitmap.Config.ARGB_8888, false)
@@ -159,13 +159,28 @@ class WallpaperStore(private val context: Context) {
         private val thumbnails = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
             override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
         }
+        fun applyCacheBudgets(framesBytes: Int, thumbnailsBytes: Int) {
+            frames.resize(framesBytes.coerceAtLeast(6 * 1024 * 1024))
+            thumbnails.resize(thumbnailsBytes.coerceAtLeast(1 * 1024 * 1024))
+        }
+        @Suppress("DEPRECATION")
         fun trimMemory(level: Int) {
-            if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
-                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
-                frames.evictAll()
-                thumbnails.evictAll()
-                BundledArtwork.clear()
+            when {
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                    level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                    level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                    frames.evictAll()
+                    thumbnails.evictAll()
+                    BundledArtwork.clear()
+                    SharedWallpaperShaderPool.trim()
+                    AxiomNativeRender.trimScratch()
+                }
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                    // Android 14+ delivers UI_HIDDEN / BACKGROUND instead of legacy RUNNING_* callbacks.
+                    thumbnails.evictAll()
+                    AxiomNativeRender.trimScratch()
+                    if (DevicePerformanceTier.tier == RamCacheTier.COMPACT) BundledArtwork.clear()
+                }
             }
         }
         private val frames = object : LruCache<String, WallpaperFrame>(12 * 1024 * 1024) {

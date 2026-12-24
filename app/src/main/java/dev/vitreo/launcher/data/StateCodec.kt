@@ -25,8 +25,6 @@ object StateCodec {
             put("knownApps", JSONArray(s.knownApps.sorted()))
             put("appearance", JSONObject().apply {
                 put("lockScreen", LockScreenCodec.encode(s.appearance.lockScreen))
-                put("news", JSONObject().put("enabled",s.appearance.news.enabled).put("market",s.appearance.news.market).put("topic",s.appearance.news.topic)
-                    .put("provider",s.appearance.news.provider).put("fallback",s.appearance.news.fallback).put("images",s.appearance.news.images))
                 put("iconSize", s.appearance.iconSize.toDouble())
                 put("libraryIconSize", s.appearance.libraryIconSize.toDouble())
                 put("iosClassic", s.appearance.iosClassic)
@@ -101,8 +99,6 @@ object StateCodec {
             knownApps = strings(root.optJSONArray("knownApps") ?: JSONArray(), MAX_ITEMS * 4).toSet(),
             appearance = Appearance(
                 lockScreen = LockScreenCodec.decode(a.optJSONObject("lockScreen")),
-                news = a.optJSONObject("news")?.let { NewsSettings(it.optBoolean("enabled",false),it.optString("market","auto"),it.optString("topic","top"),
-                    it.optString("provider","direct"),it.optBoolean("fallback",true),it.optBoolean("images",true)) } ?: NewsSettings(),
                 iconSize = a.optDouble("iconSize", 60.0).toFloat(),
                 libraryIconSize = a.optDouble("libraryIconSize", 0.0).toFloat(),
                 iosClassic = a.optBoolean("iosClassic", false),

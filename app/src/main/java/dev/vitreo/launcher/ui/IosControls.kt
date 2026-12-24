@@ -66,19 +66,36 @@ fun IosSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modi
 /** Continuous corners, independent of the Android device's adaptive icon mask.
  * 192-point superellipse provides smooth G2-like continuous curvature without polygonal faceting. */
 object IconShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val path = Path()
-        val steps = 192
-        val halfW = size.width * .5
-        val halfH = size.height * .5
-        repeat(steps + 1) { index ->
-            val angle = index * 2.0 * PI / steps
+    private const val STEPS = 192
+    private val UNIT_X = FloatArray(STEPS + 1)
+    private val UNIT_Y = FloatArray(STEPS + 1)
+    private val pathCache = object : LinkedHashMap<Long, Path>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Path>?): Boolean = size > 16
+    }
+
+    init {
+        for (index in 0..STEPS) {
+            val angle = index * 2.0 * PI / STEPS
             val x = cos(angle); val y = sin(angle)
-            val px = (halfW * (1 + sign(x) * abs(x).pow(.42))).toFloat()
-            val py = (halfH * (1 + sign(y) * abs(y).pow(.42))).toFloat()
-            if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            UNIT_X[index] = (1.0 + sign(x) * abs(x).pow(.42)).toFloat()
+            UNIT_Y[index] = (1.0 + sign(y) * abs(y).pow(.42)).toFloat()
         }
-        path.close()
+    }
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val key = (size.width.toRawBits().toLong() shl 32) or (size.height.toRawBits().toLong() and 0xffffffffL)
+        val cached = synchronized(pathCache) { pathCache[key] }
+        if (cached != null) return Outline.Generic(cached)
+        val halfW = size.width * .5f
+        val halfH = size.height * .5f
+        val path = Path().apply {
+            moveTo(halfW * UNIT_X[0], halfH * UNIT_Y[0])
+            for (index in 1..STEPS) {
+                lineTo(halfW * UNIT_X[index], halfH * UNIT_Y[index])
+            }
+            close()
+        }
+        synchronized(pathCache) { pathCache[key] = path }
         return Outline.Generic(path)
     }
 }

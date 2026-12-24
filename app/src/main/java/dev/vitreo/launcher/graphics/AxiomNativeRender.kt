@@ -4,25 +4,53 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Hardware performance tier detector (auto-enables 0-lag budgets on <= 4.5 GB RAM devices).
+ * Memory-tier cache & prefetch scheduler for 2 GB to 16 GB Android devices.
+ *
+ * ZERO VISUAL COMPRESSION: Every device tier renders identical 320 px icons,
+ * 180 px C++20 frosted textures, full AGSL Liquid Glass refraction, full 3D touch
+ * tilt, full shadows, and full live modal BlurEffect. Only off-screen cache
+ * budgets and pager prefetch count adapt to available RAM.
  */
+enum class RamCacheTier(
+    val displayName: String,
+    val wallpaperCacheBytes: Int,
+    val iconCacheBytes: Int,
+    val thumbnailCacheBytes: Int,
+    val beyondViewportPageCount: Int,
+) {
+    COMPACT("Smart Compact", 8 * 1024 * 1024, 6 * 1024 * 1024, 2 * 1024 * 1024, 0),
+    BALANCED("Smart Balanced", 14 * 1024 * 1024, 10 * 1024 * 1024, 4 * 1024 * 1024, 1),
+    ULTRA("Smart Ultra", 32 * 1024 * 1024, 20 * 1024 * 1024, 8 * 1024 * 1024, 2),
+}
+
 object DevicePerformanceTier {
-    @Volatile var isLowRam: Boolean = false
+    @Volatile var tier: RamCacheTier = RamCacheTier.BALANCED
         private set
     @Volatile var totalRamGb: Float = 0f
         private set
+
+    val beyondViewportPageCount: Int get() = tier.beyondViewportPageCount
 
     fun init(context: Context) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val mi = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(mi)
         totalRamGb = mi.totalMem / 1_073_741_824f
-        isLowRam = am?.isLowRamDevice == true || (mi.totalMem in 1L..4_831_838_208L)
+        tier = when {
+            am?.isLowRamDevice == true || (mi.totalMem in 1L..3_758_096_384L) -> RamCacheTier.COMPACT
+            mi.totalMem >= 6_979_321_856L -> RamCacheTier.ULTRA
+            else -> RamCacheTier.BALANCED
+        }
+        WallpaperStore.applyCacheBudgets(tier.wallpaperCacheBytes, tier.thumbnailCacheBytes)
+        BundledArtwork.resize(tier.iconCacheBytes)
     }
+
+    fun summary(): String = String.format(Locale.US, "%s (%.1f GB)", tier.displayName, totalRamGb)
 }
 
 /**
@@ -43,9 +71,14 @@ object AxiomNativeRender {
         "AxiomOS Fallback Engine (JVM)"
     }
 
+    /** Releases retained native scratch buffer when app moves to background or under memory pressure. */
+    fun trimScratch() {
+        if (loaded) runCatching { nativeTrimScratch() }
+    }
+
     /**
      * Zero-JVM-allocation Gaussian-approximated blur + anti-banding micro-dither + Rec.709 luminance.
-     * Mutates `dst` directly via `AndroidBitmap_lockPixels`.
+     * Mutates `dst` directly via `AndroidBitmap_lockPixels` with ARM NEON SIMD acceleration.
      */
     fun blurAndLuminance(src: Bitmap, dst: Bitmap, radius: Int = 4, passes: Int = 3): Float {
         if (loaded && src.config == Bitmap.Config.ARGB_8888 && dst.config == Bitmap.Config.ARGB_8888) {
@@ -65,7 +98,6 @@ object AxiomNativeRender {
         return if (rawHash != null && rawHash != 0L) {
             java.lang.Long.toUnsignedString(rawHash, 16) + ":${bitmap.width}:${bitmap.height}"
         } else {
-            // Ultra-light fallback sampling corners & center (zero full ByteBuffer copy!)
             var h = 1125899906842597L
             val stepX = max(1, bitmap.width / 16)
             val stepY = max(1, bitmap.height / 16)
@@ -132,6 +164,7 @@ object AxiomNativeRender {
     }
 
     @JvmStatic private external fun nativeEngineInfo(): String
+    @JvmStatic private external fun nativeTrimScratch()
     @JvmStatic private external fun nativeBlurAndLuminance(src: Bitmap, dst: Bitmap, radius: Int, passes: Int): Float
     @JvmStatic private external fun nativeFastBitmapHash(bitmap: Bitmap): Long
     @JvmStatic private external fun nativeGenerateGrain(dst: Bitmap, alphaMax: Int)

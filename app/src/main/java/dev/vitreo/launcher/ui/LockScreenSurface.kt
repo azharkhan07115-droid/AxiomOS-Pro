@@ -374,7 +374,7 @@ private fun ClockResizeHandle(height: Float, onHeight: (Float) -> Unit, modifier
     val currentHeight by rememberUpdatedState(height)
     val changeHeight by rememberUpdatedState(onHeight)
     val travel = with(LocalDensity.current) { 115.dp.toPx() }
-    Canvas(modifier.size(48.dp).testTag("lock_clock_resize").semantics {
+    Spacer(modifier.size(48.dp).testTag("lock_clock_resize").semantics {
         contentDescription = "Clock height"
         progressBarRangeInfo = ProgressBarRangeInfo(height, 1f..2.4f)
         setProgress { changeHeight(it.coerceIn(1f, 2.4f)); true }
@@ -388,7 +388,7 @@ private fun ClockResizeHandle(height: Float, onHeight: (Float) -> Unit, modifier
                 changeHeight(stretch)
             },
         )
-    }) {
+    }.drawWithCache {
         val right = size.width - 5.dp.toPx()
         val bottom = size.height - 5.dp.toPx()
         val radius = 9.dp.toPx()
@@ -398,9 +398,13 @@ private fun ClockResizeHandle(height: Float, onHeight: (Float) -> Unit, modifier
             quadraticTo(right, bottom, right - radius, bottom)
             lineTo(right - 21.dp.toPx(), bottom)
         }
-        drawPath(corner, Color.Black.copy(alpha = .35f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
-        drawPath(corner, Color.White, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-    }
+        val outerStroke = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+        val innerStroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+        onDrawBehind {
+            drawPath(corner, Color.Black.copy(alpha = .35f), style = outerStroke)
+            drawPath(corner, Color.White, style = innerStroke)
+        }
+    })
 }
 
 @Composable
@@ -454,14 +458,18 @@ internal fun LockClock(now: Long, a: Appearance, modifier: Modifier) {
             .then(if (glass) Modifier.drawWithCache {
                 val outline = measurer.measure(time, typography(size), maxLines = 1, softWrap = false,
                     constraints = androidx.compose.ui.unit.Constraints.fixedWidth(this.size.width.roundToInt()))
+                val layerPaint = Paint()
+                val layerBounds = androidx.compose.ui.geometry.Rect(Offset.Zero, this.size)
+                val edge = .55.dp.toPx()
+                val edgeOffsets = arrayOf(Offset(-edge, 0f), Offset(edge, 0f), Offset(0f, -edge), Offset(0f, edge))
                 onDrawWithContent {
                     // Filled glyph silhouettes avoid stroking the overlapping contours
                     // inside bold/variable Android fonts (visible seams in 3, 4, etc.).
                     val canvas = drawContext.canvas
-                    canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, this.size), Paint())
-                    val edge = .55.dp.toPx()
-                    listOf(Offset(-edge, 0f), Offset(edge, 0f), Offset(0f, -edge), Offset(0f, edge)).forEach {
-                        drawText(outline, color = clockColor.copy(alpha = .6f), topLeft = it)
+                    canvas.saveLayer(layerBounds, layerPaint)
+                    val rimColor = clockColor.copy(alpha = .6f)
+                    for (offset in edgeOffsets) {
+                        drawText(outline, color = rimColor, topLeft = offset)
                     }
                     drawText(outline, color = Color.White, blendMode = BlendMode.DstOut)
                     canvas.restore()

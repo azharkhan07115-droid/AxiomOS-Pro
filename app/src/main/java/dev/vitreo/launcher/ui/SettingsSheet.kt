@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 
 private enum class SettingsPage(val title: String) {
     Root("Settings"), Home("Home Screen"), Wallpaper("Wallpaper"), Glass("Motion & Glass"),
-    Backup("Layout & Backup"), About("About AxiomOS"), Themes("Themes & Icons"), Controls("Control Center"), Lock("Lock Screen"), Today("Today & News"), Updates("Software Update"), Library("App Library"), Notifications("Status Bar & Notifications"), Island("Dynamic Island"), Banners("Android Banners"), Keyboard("Keyboard")
+    Backup("Layout & Backup"), About("About AxiomOS"), Themes("Themes & Icons"), Controls("Control Center"), Lock("Lock Screen"), Library("App Library"), Notifications("Status Bar & Notifications"), Island("Dynamic Island"), Banners("Android Banners"), Keyboard("Keyboard")
 }
 
 @Composable
@@ -104,7 +104,6 @@ fun SettingsSheet(ui: LauncherViewModel.UiState, defaultHome: Boolean, onClose: 
                         IosSectionLabel("Home & appearance")
                         IosGroup {
                             IosRow("Themes & Icons", if (a.themePreset == 1) "Cyberpunk" else if (a.iosClassic) "iOS 16" else "iOS 26") { page = SettingsPage.Themes }; IosDivider()
-                            IosRow("Today & News", if(a.news.enabled) "News" else "Widgets") { page = SettingsPage.Today }; IosDivider()
                             IosRow("Home Screen", "Icons & appearance") { page = SettingsPage.Home }; IosDivider()
                             IosRow("App Library", "Icons & size") { page = SettingsPage.Library }; IosDivider()
                             IosRow("Wallpaper", if (a.usePhoto) "Photo" else "Collection") { page = SettingsPage.Wallpaper }; IosDivider()
@@ -121,7 +120,6 @@ fun SettingsSheet(ui: LauncherViewModel.UiState, defaultHome: Boolean, onClose: 
                         IosSectionLabel("System & maintenance")
                         IosGroup {
                             IosRow("Keyboard", "Typing & appearance") { page = SettingsPage.Keyboard }; IosDivider()
-                            IosRow("Software Update", BuildConfig.VERSION_NAME) { page = SettingsPage.Updates }; IosDivider()
                             IosRow("Default launcher", if (defaultHome) "AxiomOS" else "Choose", enabled = !defaultHome, onClick = onSetHome); IosDivider()
                             IosRow("Layout & Backup") { page = SettingsPage.Backup }; IosDivider()
                             IosRow("Refresh apps", "${ui.apps.size} apps", enabled = ui.ready, onClick = onRefresh)
@@ -192,8 +190,6 @@ fun SettingsSheet(ui: LauncherViewModel.UiState, defaultHome: Boolean, onClose: 
                         }
                         SettingsFootnote("Applies to App Library, opened categories and alphabetical lists. Category previews fit the available card space. Expanded grids adapt their columns for larger icons. Home folders always follow Home's icon size.")
                     }
-                    SettingsPage.Today -> NewsSettingsPage(a, onAppearance)
-                    SettingsPage.Updates -> UpdatesSettings()
                     SettingsPage.Lock -> LockScreenSettingsPage(a, onAppearance, onSetHome)
                     SettingsPage.Notifications -> SystemIntegrationSettings(a, onAppearance)
                     SettingsPage.Island -> NotificationIslandSettings { page=SettingsPage.Banners }
@@ -285,19 +281,16 @@ fun SettingsSheet(ui: LauncherViewModel.UiState, defaultHome: Boolean, onClose: 
                         SettingsFootnote("Backups include apps, folders and appearance. Photos stay on this device; add third-party widgets again on each device.")
                     }
                     SettingsPage.About -> {
-                        val ramText = if (dev.vitreo.launcher.graphics.DevicePerformanceTier.isLowRam) {
-                            String.format(java.util.Locale.US, "0-Lag Lite (%.1f GB)", dev.vitreo.launcher.graphics.DevicePerformanceTier.totalRamGb)
-                        } else {
-                            String.format(java.util.Locale.US, "Full Optical (%.1f GB)", dev.vitreo.launcher.graphics.DevicePerformanceTier.totalRamGb)
-                        }
                         IosGroup {
                             IosRow("Version", BuildConfig.VERSION_NAME); IosDivider()
                             IosRow("Render Engine", dev.vitreo.launcher.graphics.AxiomNativeRender.engineInfo()); IosDivider()
-                            IosRow("Performance Mode", ramText); IosDivider()
+                            IosRow("Visual Quality", "Zero Compression • Full Optics"); IosDivider()
+                            IosRow("Cache Profile", dev.vitreo.launcher.graphics.DevicePerformanceTier.summary()); IosDivider()
+                            IosRow("Privacy", "100% Offline • Zero Tracking"); IosDivider()
                             IosRow("Language", "English"); IosDivider()
                             IosRow("Export Diagnostics", onClick = onDiagnostics)
                         }
-                        SettingsFootnote("AxiomOS Launcher — C++20 accelerated, 16 KB aligned, zero-lag edition. Built on MIT-licensed Vitreo Launcher. No accounts, ads, or telemetry.")
+                        SettingsFootnote("AxiomOS Launcher — personal offline edition. Identical 320 px icons, 180 px C++20 NEON frosted glass, full AGSL Liquid Glass refraction, and live blur across 2–16 GB RAM devices. Built on MIT-licensed Vitreo Launcher. Zero network permissions, updates, ads, or telemetry.")
                     }
                     SettingsPage.Themes -> ThemeSettings(ui, onAppearance)
                 }

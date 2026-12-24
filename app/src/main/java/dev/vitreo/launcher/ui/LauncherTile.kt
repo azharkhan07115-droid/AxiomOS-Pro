@@ -144,7 +144,7 @@ fun EntryIcon(entry: HomeEntry, apps: Map<String, AppRecord>, size: Dp, modifier
                 3 -> Color(0xffbc55ff)
                 else -> palette.accent
             }
-            Canvas(Modifier.align(Alignment.TopStart).size(size * .28f)) {
+            Spacer(Modifier.align(Alignment.TopStart).size(size * .28f).drawWithCache {
                 val w = this.size.width
                 val h = this.size.height
                 val path = Path().apply {
@@ -153,10 +153,18 @@ fun EntryIcon(entry: HomeEntry, apps: Map<String, AppRecord>, size: Dp, modifier
                     lineTo(0f, h)
                     close()
                 }
-                drawPath(path, tierColor.copy(alpha = .92f))
-                drawLine(Color.Black.copy(alpha = .6f), Offset(w * .12f, h * .88f), Offset(w * .88f, h * .12f), 1.dp.toPx())
-                drawCircle(Color.White, 1.2.dp.toPx(), Offset(w * .28f, h * .28f))
-            }
+                val startLine = Offset(w * .12f, h * .88f)
+                val endLine = Offset(w * .88f, h * .12f)
+                val dotCenter = Offset(w * .28f, h * .28f)
+                val strokeW = 1.dp.toPx()
+                val dotR = 1.2.dp.toPx()
+                val fill = tierColor.copy(alpha = .92f)
+                onDrawBehind {
+                    drawPath(path, fill)
+                    drawLine(Color.Black.copy(alpha = .6f), startLine, endLine, strokeW)
+                    drawCircle(Color.White, dotR, dotCenter)
+                }
+            })
         }
     }
 }

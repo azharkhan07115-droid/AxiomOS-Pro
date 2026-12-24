@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.vitreo.launcher.core.Appearance
+import java.util.WeakHashMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -21,6 +22,63 @@ object GlassDiagnostics {
 }
 
 data class Viewport(val width: Float = 1f, val height: Float = 1f, val screenX: Float = 0f, val screenY: Float = 0f)
+
+/**
+ * Immutable GPU BitmapShader bundle shared by ALL GlassPanels displaying the same
+ * WallpaperFrame + viewport size. Eliminates 40–80 duplicate native BitmapShaders
+ * while remaining thread- and HWUI DisplayList-safe (never mutated after creation).
+ */
+private class WallpaperShaderSet(
+    val viewportWidth: Float,
+    val viewportHeight: Float,
+    val sharp: BitmapShader,
+    val frosted: BitmapShader,
+    val fallbackSharp: BitmapShader,
+    val fallbackFrosted: BitmapShader,
+)
+
+internal object SharedWallpaperShaderPool {
+    private val cache = WeakHashMap<WallpaperFrame, ArrayList<WallpaperShaderSet>>()
+
+    private fun aligned(bitmap: Bitmap, width: Float, height: Float, linear: Boolean): BitmapShader {
+        val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        if (linear && Build.VERSION.SDK_INT >= 33) shader.filterMode = BitmapShader.FILTER_MODE_LINEAR
+        val scale = max(width / bitmap.width, height / bitmap.height)
+        val x = (width - bitmap.width * scale) * .5f
+        val y = (height - bitmap.height * scale) * .5f
+        shader.setLocalMatrix(Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(x, y)
+        })
+        return shader
+    }
+
+    @Synchronized
+    fun get(frame: WallpaperFrame, width: Float, height: Float): WallpaperShaderSet {
+        val list = cache.getOrPut(frame) { ArrayList(2) }
+        for (i in 0 until list.size) {
+            val item = list[i]
+            if (item.viewportWidth == width && item.viewportHeight == height) return item
+        }
+        val created = WallpaperShaderSet(
+            width,
+            height,
+            sharp = aligned(frame.sharp, width, height, linear = true),
+            frosted = aligned(frame.frosted, width, height, linear = true),
+            fallbackSharp = aligned(frame.sharp, width, height, linear = false),
+            fallbackFrosted = aligned(frame.frosted, width, height, linear = false),
+        )
+        // Bound per-frame viewport variants (typically Home + Settings preview).
+        if (list.size >= 4) list.removeAt(0)
+        list.add(created)
+        return created
+    }
+
+    @Synchronized
+    fun trim() {
+        cache.clear()
+    }
+}
 
 /** Draws inside the Compose display list: no AndroidView, pre-draw listener or idle render loop. */
 class GlassRenderer(private val context: Context) {
@@ -36,53 +94,26 @@ class GlassRenderer(private val context: Context) {
     private var touchX = .5f
     private var touchY = .5f
     private var pressed = 0f
-    private var sharp: BitmapShader? = null
-    private var frosted: BitmapShader? = null
-    private var fallback: BitmapShader? = null
-    private var fallbackSharp: BitmapShader? = null
+    private var boundShaders: WallpaperShaderSet? = null
     private var runtime: Shader? = null
     private var shaderFailed = false
-    private var shaderWidth = 0f
-    private var shaderHeight = 0f
-    private var inputChanged = true
-    private val matrix = Matrix()
     private val bounds = RectF()
+    private val translatedBounds = RectF()
     private var borderWidth = 0
     private var borderHeight = 0
     private var borderDark = false
-
-    fun configure(frame: WallpaperFrame?, viewport: Viewport, appearance: Appearance, radius: Float, tint: Float,
-        regular: Boolean = false, touchX: Float = .5f, touchY: Float = .5f, pressed: Float = 0f, foregroundDark: Boolean = false) {
-        if (this.frame !== frame) {
-            this.frame = frame
-            inputChanged = true
-            sharp = frame?.let { texture(it.sharp) }
-            frosted = frame?.let { texture(it.frosted) }
-            fallbackSharp = frame?.let { BitmapShader(it.sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-            fallback = frame?.let { BitmapShader(it.frosted, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-        }
-        this.viewport = viewport; this.appearance = appearance
-        radiusDp = radius; panelTint = tint
-        this.regular = regular; this.foregroundDark = foregroundDark; this.touchX = touchX; this.touchY = touchY; this.pressed = pressed
-    }
-
-    private fun texture(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-        // Paint.FILTER_BITMAP_FLAG is ignored for inputs to a RuntimeShader.
-        if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
-    }
-
-    private fun align(shader: BitmapShader, bitmap: Bitmap, subtractX: Float = 0f, subtractY: Float = 0f) {
-        val scale = max(viewport.width / bitmap.width, viewport.height / bitmap.height)
-        val x = (viewport.width - bitmap.width * scale) * .5f - subtractX
-        val y = (viewport.height - bitmap.height * scale) * .5f - subtractY
-        matrix.reset(); matrix.setScale(scale, scale); matrix.postTranslate(x, y)
-        shader.setLocalMatrix(matrix)
-    }
 
     private var lastTouchX = -1f
     private var lastTouchY = -1f
     private var lastTouchAlpha = -1
     private var cachedTouchShader: RadialGradient? = null
+
+    fun configure(frame: WallpaperFrame?, viewport: Viewport, appearance: Appearance, radius: Float, tint: Float,
+        regular: Boolean = false, touchX: Float = .5f, touchY: Float = .5f, pressed: Float = 0f, foregroundDark: Boolean = false) {
+        this.frame = frame; this.viewport = viewport; this.appearance = appearance
+        radiusDp = radius; panelTint = tint
+        this.regular = regular; this.foregroundDark = foregroundDark; this.touchX = touchX; this.touchY = touchY; this.pressed = pressed
+    }
 
     fun draw(canvas: Canvas, width: Int, height: Int, screenX: Float, screenY: Float, allowNewShader: Boolean = true) {
         if (width <= 0 || height <= 0) return
@@ -108,46 +139,46 @@ class GlassRenderer(private val context: Context) {
             canvas.drawRoundRect(bounds, radius, radius, paint)
             return
         }
+        val shaders = SharedWallpaperShaderPool.get(f, viewport.width, viewport.height)
         val x = screenX - viewport.screenX
         val y = screenY - viewport.screenY
         var usedAgsl = false
+        // ZERO COMPRESSION: Full AGSL Liquid Glass refraction & dispersion runs on EVERY API 33+ device (2–16 GB RAM).
         if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated && !appearance.reducedEffects && !classic &&
-            !DevicePerformanceTier.isLowRam && !shaderFailed && (runtime != null || allowNewShader)) {
+            !shaderFailed && (runtime != null || allowNewShader)) {
             try {
                 val shader = runtime ?: Agsl.create(context).also { runtime = it }
-                if (inputChanged || viewport.width != shaderWidth || viewport.height != shaderHeight) {
-                    align(sharp!!, f.sharp)
-                    align(frosted!!, f.frosted)
-                    Agsl.inputs(shader, sharp!!, frosted!!)
-                    shaderWidth = viewport.width
-                    shaderHeight = viewport.height
-                    inputChanged = false
+                if (boundShaders !== shaders) {
+                    Agsl.inputs(shader, shaders.sharp, shaders.frosted)
+                    boundShaders = shaders
                 }
                 Agsl.configure(shader, width.toFloat(), height.toFloat(), x, y, radius,
                     appearance.refraction * if (regular) .85f else 1f,
                     if (regular) max(.72f, appearance.frost) else appearance.frost, opacity, materialDark,
                     touchX, touchY, pressed, density, appearance.wallpaperDim)
-                paint.shader = runtime; paint.color = Color.WHITE
+                paint.shader = shader; paint.color = Color.WHITE
                 canvas.drawRoundRect(bounds, radius, radius, paint)
                 usedAgsl = true
                 GlassDiagnostics.rendered()
             } catch (e: Exception) {
-                // A driver/compiler failure must not make the home screen unusable.
                 shaderFailed = true
                 GlassDiagnostics.failed(e)
             }
         }
         if (!usedAgsl) {
-            // Zero-lag C++20 pre-blurred texture blend (no live GPU dispersion pass on 4 GB RAM).
+            // Translate canvas to wallpaper viewport space so shared immutable BitmapShaders never mutate.
+            translatedBounds.set(x, y, x + width, y + height)
+            canvas.save()
+            canvas.translate(-x, -y)
             if (!classic) {
-                align(fallbackSharp!!, f.sharp, x, y)
-                paint.shader = fallbackSharp; paint.color = Color.WHITE
-                canvas.drawRoundRect(bounds, radius, radius, paint)
+                paint.shader = shaders.fallbackSharp; paint.color = Color.WHITE
+                canvas.drawRoundRect(translatedBounds, radius, radius, paint)
             }
             val frost = if (classic) 1f else if (regular) max(.78f, appearance.frost) else appearance.frost
-            align(fallback!!, f.frosted, x, y)
-            paint.shader = fallback; paint.alpha = if (classic) 255 else (frost * 255).toInt()
-            canvas.drawRoundRect(bounds, radius, radius, paint)
+            paint.shader = shaders.fallbackFrosted; paint.alpha = if (classic) 255 else (frost * 255).toInt()
+            canvas.drawRoundRect(translatedBounds, radius, radius, paint)
+            canvas.restore()
+
             paint.shader = null; paint.color = Color.argb((appearance.wallpaperDim * 255).toInt(), 0, 0, 0)
             canvas.drawRoundRect(bounds, radius, radius, paint)
             paint.color = Color.argb((opacity * 255).toInt(), Color.red(materialColor), Color.green(materialColor), Color.blue(materialColor))
@@ -188,13 +219,26 @@ class GlassRenderer(private val context: Context) {
         border.strokeWidth = density * .65f
         bounds.inset(border.strokeWidth * .5f, border.strokeWidth * .5f)
         canvas.drawRoundRect(bounds, max(0f, radius - .4f * density), max(0f, radius - .4f * density), border)
+    }
 
+    companion object {
+        /** Pre-reads glass.agsl off the main thread during Application startup. */
+        fun prewarm(context: Context) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                runCatching { Agsl.prewarm(context.applicationContext) }
+            }
+        }
     }
 }
 
 @RequiresApi(33)
 private object Agsl {
-    private var source: String? = null
+    @Volatile private var source: String? = null
+    fun prewarm(context: Context) {
+        if (source == null) {
+            source = context.assets.open("glass.agsl").bufferedReader().use { it.readText() }
+        }
+    }
     fun create(context: Context): RuntimeShader {
         val code = source ?: context.assets.open("glass.agsl").bufferedReader().use { it.readText() }.also { source = it }
         return RuntimeShader(code)

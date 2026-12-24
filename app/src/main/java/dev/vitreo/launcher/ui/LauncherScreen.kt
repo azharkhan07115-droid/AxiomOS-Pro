@@ -770,6 +770,12 @@ fun LauncherScreen(model: LauncherViewModel, homeSerial: Int, appReturnSerial: I
             BlurEffect(radius, radius, TileMode.Clamp)
         }
     }
+    val menuBlurEffects = remember(density.density) {
+        List(12) { index ->
+            val radius = with(density) { 9.dp.toPx() } * (index + 1) / 12
+            BlurEffect(radius, radius, TileMode.Clamp)
+        }
+    }
     androidx.activity.compose.ReportDrawnWhen { ui.ready && viewport.width > 1f && background != null }
     // Panels sit over an already shaded backdrop. Keep their samples in that
     // exposure family instead of showing the undimmed wallpaper through them.
@@ -836,7 +842,7 @@ fun LauncherScreen(model: LauncherViewModel, homeSerial: Int, appReturnSerial: I
                     else HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = drag == null && widgetDrag == null && !modalPresent && !launching,
                         flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = if (appearance.reducedEffects) tween(0) else spring(dampingRatio = 1f, stiffness = 650f)),
                         key = { page -> when (page) { 0 -> "today"; homePages + 1 -> "library"; else -> "home:$page" } },
-                        beyondViewportPageCount = 1) { page ->
+                        beyondViewportPageCount = dev.vitreo.launcher.graphics.DevicePerformanceTier.beyondViewportPageCount) { page ->
                         // Keep adjacent pages warm without exposing their controls to
                         // accessibility while another page owns the viewport.
                         Box(Modifier.fillMaxSize().then(if (page != pager.currentPage) Modifier.clearAndSetSemantics {} else Modifier)) {
@@ -1004,8 +1010,9 @@ fun LauncherScreen(model: LauncherViewModel, homeSerial: Int, appReturnSerial: I
             }, origin = folderAnchor, onClose = ::closeSurface, progressChanged = { surfaceProgress.floatValue = it }, forward = navigatingForward, openingState = panelOpeningProgress) { current ->
                 Box(Modifier.fillMaxSize().then(if (actionTarget != null || choiceSheet != null) Modifier.clearAndSetSemantics {} else Modifier)
                     .graphicsLayer {
-                        val r = if (appearance.reducedEffects || dev.vitreo.launcher.graphics.DevicePerformanceTier.isLowRam) 0f else menuBlur.value * 9.dp.toPx()
-                        renderEffect = if (r > .05f) BlurEffect(r, r, TileMode.Clamp) else null
+                        val b = if (appearance.reducedEffects) 0f else menuBlur.value
+                        renderEffect = if (b <= .001f) null
+                            else menuBlurEffects[((b * menuBlurEffects.size).roundToInt() - 1).coerceIn(0, menuBlurEffects.lastIndex)]
                     }) {
                     // Consume taps in modal gaps as well as on its controls.
                     // A transparent/blurred background must never launch an app.
